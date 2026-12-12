@@ -57,6 +57,14 @@ src/shared/               跨侧共享：映射、SSRF 策略、HTTP 策略、�
 i18n/                     中英文文案
 ```
 
+## 发布
+
+推送到 `main` 会由 `.github/workflows/release.yml` 自动构建、打 `v<version>` 标签并创建 Release（附 `.alix` 与 `publish/version.json`）。首次使用需在仓库 **Settings → Secrets and variables → Actions** 配置 `PRI_KEY` / `PUB_KEY`（与本地 `.env` 相同的 base64 内容）；未配置时工作流只告警不发版。
+
+发版前要同步三处：`package.json` 的 `version`、`publish/version.json` 的 `version` 与 `download_url`（版本段必须一致，工作流会校验）、`publish/changeLog.md` 的更新说明。
+
+上架扩展商店见 [any-listen-extension-store](https://github.com/any-listen/any-listen-extension-store)：Fork 后在 `extensions/musicfree-source-loader/` 提交 `meta.json` 与 `icon.png`，待提交文件与 PR 说明见 `publish/store/`。
+
 ## 已知限制
 
 - **同时生效上限 5 个**（宿主 `MAX_ISOLATE_CONTEXTS`）。开启 VM 轮换可超过，但换源需重新加载插件，音源越多搜索越慢；

@@ -1,0 +1,79 @@
+name: Build & Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+
+      - name: Install Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 未配置签名密钥时不发版，避免产出装不上的包（也避免 CI 变红）
+      - name: Check signing secrets
+        id: secrets
+        env:
+          PRI_KEY: ${{ secrets.PRI_KEY }}
+          PUB_KEY: ${{ secrets.PUB_KEY }}
+        run: |
+          if [ -n "$PRI_KEY" ] && [ -n "$PUB_KEY" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::PRI_KEY / PUB_KEY not configured (Settings → Secrets and variables → Actions); skip release build"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check publish/version.json matches package.json
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          node -e '
+            const pkg = require("./package.json");
+            const info = require("./publish/version.json");
+            if (info.version !== pkg.version) {
+              console.error(`version.json(${info.version}) != package.json(${pkg.version})`);
+              process.exit(1);
+            }
+            if (!info.download_url.includes(`v${pkg.version}/`)) {
+              console.error("download_url does not point to this version");
+              process.exit(1);
+            }
+            require("node:fs").appendFileSync(
+              process.env.GITHUB_ENV,
+              `PACKAGE_VERSION=${pkg.version}\n`
+            );
+          '
+
+      - name: Build extension
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          PRI_KEY: ${{ secrets.PRI_KEY }}
+          PUB_KEY: ${{ secrets.PUB_KEY }}
+        run: npm run build
+
+      - name: Create release
+        if: steps.secrets.outputs.ok == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: ./publish/changeLog.md
+          prerelease: false
+          draft: false
+          tag_name: v${{ env.PACKAGE_VERSION }}
+          files: |
+            ./build/*.alix
+            ./publish/version.json
