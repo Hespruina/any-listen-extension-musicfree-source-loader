@@ -39,7 +39,7 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # 把 OpenSSL 的 "DECODER routines::unsupported" 提前翻译成人话
+      # 把 OpenSSL 的 "DECODER routines::unsupported" 翻译成能定位问题的信息
       - name: Validate signing keys
         if: steps.secrets.outputs.ok == 'true'
         env:
@@ -53,32 +53,48 @@ jobs:
             const pri = process.env.PRI_KEY.trim();
             const pub = process.env.PUB_KEY.trim();
             const der = (v) => Buffer.from(v.replace(/\s+/g, ""), "base64");
+            const badChars = (v) => (v.replace(/\s+/g, "").match(/[^A-Za-z0-9+/=]/g) || []).length;
             const priDer = der(pri);
             const pubDer = der(pub);
 
-            if (priDer.length < 1000) {
+            console.log(
+              `PRI_KEY: ${pri.length} chars -> ${priDer.length} bytes, head=${pri.slice(0, 6)}, badChars=${badChars(pri)}`
+            );
+            console.log(
+              `PUB_KEY: ${pub.length} chars -> ${pubDer.length} bytes, head=${pub.slice(0, 6)}, badChars=${badChars(pub)}`
+            );
+
+            let failed = false;
+            if (priDer.length < 1100 || priDer.length > 1400) {
               console.error(
-                `PRI_KEY decodes to ${priDer.length} bytes; a PKCS#8 private key is ~1200. ` +
-                  "Looks like the PUBLIC key, a copied NAME= prefix, or a truncated value."
+                `PRI_KEY decodes to ${priDer.length} bytes; an RSA-2048 PKCS#8 key is ~1217. ` +
+                  "Check for a copied NAME= prefix, a second line pasted together, or truncation."
               );
-              process.exit(1);
+              failed = true;
             }
-            if (pubDer.length < 200 || pubDer.length > 600) {
+            if (pubDer.length < 250 || pubDer.length > 400) {
               console.error(
-                `PUB_KEY decodes to ${pubDer.length} bytes; a SPKI public key is ~294.`
+                `PUB_KEY decodes to ${pubDer.length} bytes; an RSA-2048 SPKI key is ~294.`
               );
-              process.exit(1);
+              failed = true;
             }
+            if (badChars(pri) || badChars(pub)) {
+              console.error("Key contains non-base64 characters (whitespace excluded); re-copy it.");
+              failed = true;
+            }
+            if (failed) process.exit(1);
 
             let priv;
             try {
               priv = c.createPrivateKey(wrap(pri, "PRIVATE KEY"));
+            } catch (e) {
+              console.error("PRI_KEY is not a valid PKCS#8 private key:", e.code || e.message);
+              process.exit(1);
+            }
+            try {
               c.createPublicKey(wrap(pub, "PUBLIC KEY"));
             } catch (e) {
-              console.error("Key parse failed:", e.code || e.message);
-              console.error(
-                "Common causes: PRI_KEY and PUB_KEY swapped, copied with the NAME= prefix, or truncated."
-              );
+              console.error("PUB_KEY is not a valid SPKI public key:", e.code || e.message);
               process.exit(1);
             }
 
@@ -87,7 +103,7 @@ jobs:
               console.error("PRI_KEY and PUB_KEY are not a matching pair.");
               process.exit(1);
             }
-            console.log(`signing keys ok: ${priDer.length} bytes private, ${pubDer.length} bytes public`);
+            console.log("signing keys ok");
           '
 
       - name: Check publish/version.json matches package.json
@@ -117,8 +133,23 @@ jobs:
           PUB_KEY: ${{ secrets.PUB_KEY }}
         run: npm run build
 
-      - name: Create release
+      # 同一版本重复触发构建时不覆盖已发布资产，避免商店记录的 sha256 失效
+      - name: Check if this version is already released
+        id: tag
         if: steps.secrets.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/v$PACKAGE_VERSION" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$PACKAGE_VERSION is already published, skip asset upload"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create release
+        if: steps.secrets.outputs.ok == 'true' && steps.tag.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
           body_path: ./publish/changeLog.md
