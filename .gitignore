@@ -1,0 +1,29 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+
+# 签名私钥（切勿提交；没有它无法产出可安装的 .alix）
+.env
+*.pem
+*.key
+
+# 本地参考资料与测试实例（体积大，不属于源码）
+.refs/
+.runtime/
+alws-test/
+edge-profile/
+e2e/
+*.log
+
+# 测试用例与夹具（仅本地保留）
+tests/
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 私有工作区数据（AI 会话记忆等）
+.workbuddy/

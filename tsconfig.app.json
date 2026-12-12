@@ -1,0 +1,16 @@
+{
+  "extends": "@any-listen/extension-kit/tsconfig.app.json",
+  "compilerOptions": {
+    "composite": false,
+    "rootDir": "./",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ESNext"],
+    "types": [],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["./src/**/*.d.ts", "./src/**/*.ts", "./config.ts"],
+  "exclude": ["node_modules", "dist", "build", ".refs"]
+}

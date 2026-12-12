@@ -1,0 +1,46 @@
+{
+  "name": "any-listen-extension-musicfree-source-loader",
+  "version": "1.2.1",
+  "private": true,
+  "description": "Load MusicFree plugins (.js) as an AnyListen music source",
+  "type": "module",
+  "homepage": "https://github.com/Hespruina/any-listen-extension-musicfree-source-loader",
+  "license": "Apache-2.0",
+  "author": "Hespruina",
+  "keywords": [
+    "any-listen",
+    "any-listen-extension",
+    "musicfree"
+  ],
+  "scripts": {
+    "build": "extension-kit --build",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "test": "node --experimental-transform-types --import ./tests/register.mjs tests/run-all.mjs"
+  },
+  "dependencies": {
+    "big-integer": "^1.6.52",
+    "cheerio": "^1.0.0",
+    "crypto-js": "^4.2.0",
+    "dayjs": "^1.11.23",
+    "he": "^2.0.0",
+    "qs": "^6.17.2"
+  },
+  "devDependencies": {
+    "@any-listen/extension-kit": "^0.1.20",
+    "@types/crypto-js": "^4.2.2",
+    "@types/he": "^1.2.3",
+    "@types/node": "^25.9.12",
+    "@types/qs": "^6.15.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">= 22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hespruina/any-listen-extension-musicfree-source-loader.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Hespruina/any-listen-extension-musicfree-source-loader/issues"
+  }
+}
