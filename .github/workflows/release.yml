@@ -39,6 +39,57 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # 把 OpenSSL 的 "DECODER routines::unsupported" 提前翻译成人话
+      - name: Validate signing keys
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          PRI_KEY: ${{ secrets.PRI_KEY }}
+          PUB_KEY: ${{ secrets.PUB_KEY }}
+        run: |
+          node -e '
+            const c = require("node:crypto");
+            const wrap = (v, tag) =>
+              v.includes("-----BEGIN") ? v : `-----BEGIN ${tag}-----\n${v}\n-----END ${tag}-----`;
+            const pri = process.env.PRI_KEY.trim();
+            const pub = process.env.PUB_KEY.trim();
+            const der = (v) => Buffer.from(v.replace(/\s+/g, ""), "base64");
+            const priDer = der(pri);
+            const pubDer = der(pub);
+
+            if (priDer.length < 1000) {
+              console.error(
+                `PRI_KEY decodes to ${priDer.length} bytes; a PKCS#8 private key is ~1200. ` +
+                  "Looks like the PUBLIC key, a copied NAME= prefix, or a truncated value."
+              );
+              process.exit(1);
+            }
+            if (pubDer.length < 200 || pubDer.length > 600) {
+              console.error(
+                `PUB_KEY decodes to ${pubDer.length} bytes; a SPKI public key is ~294.`
+              );
+              process.exit(1);
+            }
+
+            let priv;
+            try {
+              priv = c.createPrivateKey(wrap(pri, "PRIVATE KEY"));
+              c.createPublicKey(wrap(pub, "PUBLIC KEY"));
+            } catch (e) {
+              console.error("Key parse failed:", e.code || e.message);
+              console.error(
+                "Common causes: PRI_KEY and PUB_KEY swapped, copied with the NAME= prefix, or truncated."
+              );
+              process.exit(1);
+            }
+
+            const derived = c.createPublicKey(priv).export({ type: "spki", format: "der" });
+            if (!Buffer.from(derived).equals(pubDer)) {
+              console.error("PRI_KEY and PUB_KEY are not a matching pair.");
+              process.exit(1);
+            }
+            console.log(`signing keys ok: ${priDer.length} bytes private, ${pubDer.length} bytes public`);
+          '
+
       - name: Check publish/version.json matches package.json
         if: steps.secrets.outputs.ok == 'true'
         run: |
