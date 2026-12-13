@@ -167,6 +167,14 @@ export const createAxios = (options: AxiosFactoryOptions) => {
       headers[key] = String(value)
     }
 
+    // 宿主的 undici 请求不会解压 content-encoding 响应体，压缩数据会被按 UTF-8 解码成乱码，
+    // 插件侧 JSON.parse 随之失败（如 bilibili 搜索报 reading 'result'）。
+    // 主进程侧已改为拿原始字节自行解压；这里再剔除压缩协商，减少对解压路径的依赖，
+    // 也让不支持 needRaw 的旧宿主同样能拿到明文。
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'accept-encoding') delete headers[key]
+    }
+
     const body = config.data
     const hostParams: HostRequestParams = { url, method, headers, timeout }
     if (body !== undefined && method !== 'GET' && method !== 'HEAD') {

@@ -1,3 +1,8 @@
+### Fix
+
+- 修复 bilibili 等音源搜索失败：axios 兼容层补齐 `default` 导出；主进程改用 `needRaw` 获取原始字节并按 content-encoding 自行解压（gzip / deflate），同时剔除插件传入的 `accept-encoding` 作为兜底
+- 调整构建流程：隔离上下文预加载脚本单独构建后随 resources 打包，避免并行构建产物被清空
+
 ### Feature
 
 - 首次发布：在 AnyListen 内加载 MusicFree 插件，桥接搜索 / 播放 / 歌词

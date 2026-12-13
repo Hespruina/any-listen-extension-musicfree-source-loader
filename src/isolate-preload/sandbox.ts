@@ -53,6 +53,11 @@ const state: SandboxState = {
  * 缺它会导致插件在初始化阶段直接抛 `Cannot find module 'he'`。
  */
 const buildModules = (axios: AxiosInstance): Record<string, unknown> => {
+  // TS 编译产物常用 `require("axios").default`，兼容层必须自挂 default，否则
+  // 插件侧 `axios_1.default.get` 会因 default 为 undefined 而报错。
+  const axiosModule = axios as AxiosInstance & { default?: AxiosInstance }
+  axiosModule.default = axiosModule
+
   const cheerio = Object.assign({}, cheerioNamespace) as Record<string, unknown>
   cheerio.default = cheerio
 
@@ -82,7 +87,7 @@ const buildModules = (axios: AxiosInstance): Record<string, unknown> => {
   }
 
   return {
-    axios,
+    axios: axiosModule,
     cheerio,
     'crypto-js': cryptoJs,
     he,

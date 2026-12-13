@@ -49,6 +49,16 @@ export const resolveUrlString = (input: string, base: string): string => {
   return `${origin}${removeDotSegments(`${dir}${input}`)}`
 }
 
+/** 宽容解码：真实 URL 解析器不会因非法百分号序列（如插件写的 `?%s`）报错 */
+const safeDecode = (value: string): string => {
+  const text = value.replace(/\+/g, ' ')
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
 export class URLSearchParamsPoly {
   private readonly items: Array<[string, string]> = []
 
@@ -61,7 +71,7 @@ export class URLSearchParamsPoly {
         const index = pair.indexOf('=')
         const key = index < 0 ? pair : pair.slice(0, index)
         const value = index < 0 ? '' : pair.slice(index + 1)
-        this.items.push([decodeURIComponent(key.replace(/\+/g, ' ')), decodeURIComponent(value.replace(/\+/g, ' '))])
+        this.items.push([safeDecode(key), safeDecode(value)])
       }
     } else if (Array.isArray(init)) {
       for (const [k, v] of init) this.items.push([String(k), String(v)])

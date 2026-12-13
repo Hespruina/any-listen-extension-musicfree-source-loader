@@ -185,7 +185,12 @@ const config: ExtensionConfig = {
     ],
   },
   buildConfig: {
-    isIsolateMode: true,
+    // isolate-preload.js 由 scripts/build-isolate.mjs 先单独构建到 resources/，
+    // 再由 extension-kit 的 cpResources 复制进 dist。若开启 isolate 模式，
+    // extension-kit 会并行构建两个产物且共用同一个 outDir（都开 emptyOutDir），
+    // 后完成的构建会清空目录并删掉另一产物（CI 上表现为 dist/main.js ENOENT）。
+    isIsolateMode: false,
+    mainEntry: 'src/main/index.ts',
   },
 }
 

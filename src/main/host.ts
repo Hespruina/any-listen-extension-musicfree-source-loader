@@ -20,6 +20,8 @@ export const command = api.command
 export const app = api.app
 export const createIsolateContext = api.utils.createIsolateContext!
 export const crypto = api.utils.crypto
+export const zlib = api.utils.zlib
+export const iconv = api.utils.iconv
 
 export const EXTENSION_DIR_PREFIX = '@root'
 export const STORAGE_DIR_PREFIX = '@storage'

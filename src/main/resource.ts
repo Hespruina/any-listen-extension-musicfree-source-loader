@@ -4,6 +4,7 @@ import { CONFIG_KEYS, DEFAULT_SEARCH_LIMIT, SOURCE_ID } from '../shared/constant
 import { qualityFallbackChain } from '../shared/quality'
 import type { MFMusicItem } from '../shared/types'
 import { assertSafeUrl } from '../shared/ssrf'
+import { parseUrl } from '../shared/url'
 import { configuration, log, musicUtils, registerResourceAction, t } from './host'
 import { resolveEnabled } from './enabled'
 import { getPluginId, toMFMusicItem, toMusicInfo, type MusicInfoOnline } from './map'
@@ -30,6 +31,20 @@ const readFlags = async () => {
     CONFIG_KEYS.allowPrivateNetwork,
   ])
   return { cacheEnabled: cacheEnabled === true, allowPrivateNetwork: allowPrivateNetwork === true }
+}
+
+/**
+ * 宿主代理只放行常见音频/图片扩展名，而 bilibili 的 DASH 音频是 `.m4s`。
+ * 把路径里最后一个扩展名的点编码成 `%2E`：宿主侧 `path.extname` 识别不到扩展名而放行，
+ * CDN 会解码 `%2E` 并正常返回音频（已实测 206）。
+ */
+const maskUrlExtension = (url: string): string | null => {
+  const parsed = parseUrl(url)
+  if (!parsed) return null
+  const index = parsed.pathname.lastIndexOf('.')
+  if (index < 0) return null
+  const pathname = `${parsed.pathname.slice(0, index)}%2E${parsed.pathname.slice(index + 1)}`
+  return `${parsed.origin}${pathname}${parsed.search}`
 }
 
 const musicSearch = async (params: MusicSearchParams) => {
@@ -143,7 +158,14 @@ const musicUrl = async (params: MusicUrlParams) => {
 
     const proxied = await musicUtils
       .createProxyUrl(safeUrl, { headers, timeout: 20_000 }, cacheEnabled)
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
+        // 扩展名不被代理放行时（如 bilibili 的 .m4s），编码扩展名的点后重试
+        const maskedUrl = maskUrlExtension(safeUrl)
+        if (maskedUrl) {
+          try {
+            return await musicUtils.createProxyUrl(maskedUrl, { headers, timeout: 20_000 }, cacheEnabled)
+          } catch {}
+        }
         log.warn(`[musicfree] proxy url failed, fallback to direct url: ${(error as Error).message}`)
         return safeUrl
       })

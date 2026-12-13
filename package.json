@@ -1,6 +1,6 @@
 {
   "name": "any-listen-extension-musicfree-source-loader",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "Load MusicFree plugins (.js) as an AnyListen music source",
   "type": "module",
@@ -13,7 +13,7 @@
     "musicfree"
   ],
   "scripts": {
-    "build": "extension-kit --build",
+    "build": "node scripts/build-isolate.mjs && extension-kit --build",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "node --experimental-transform-types --import ./tests/register.mjs tests/run-all.mjs"
   },

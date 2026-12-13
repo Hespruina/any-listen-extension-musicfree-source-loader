@@ -2,6 +2,7 @@
 node_modules/
 dist/
 build/
+resources/isolate-preload.js
 
 # 签名私钥（切勿提交；没有它无法产出可安装的 .alix）
 .env
